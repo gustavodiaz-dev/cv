@@ -97,11 +97,12 @@ body {
     background-attachment: fixed;
     color: var(--text-primary);
     line-height: 1.6;
-    display: flex;
-    justify-content: center;
-    align-items: center;
+    /* Block layout: the toolbar sits above the card instead of beside it
+       (a flex row here squeezed the CV off-screen on phones/tablets). */
+    display: block;
     min-height: 100vh;
-    padding: 40px 20px;
+    padding: 24px 20px 40px;
+    overflow-x: hidden;
     transition: background-color var(--transition-normal), color var(--transition-normal);
     -webkit-font-smoothing: antialiased;
 }
@@ -123,12 +124,15 @@ ul {
 /* ==========================================================================
    Web Interface Controls
    ========================================================================== */
+/* Toolbar lives in normal flow, right-aligned above the card, so it never
+   overlaps the CV at any screen width. */
 .web-controls {
-    position: fixed;
-    top: 24px;
-    right: 24px;
     display: flex;
+    justify-content: flex-end;
     gap: 12px;
+    max-width: var(--container-width);
+    margin: 0 auto 16px;
+    position: relative;
     z-index: 100;
 }
 
@@ -192,6 +196,7 @@ ul {
 .cv-wrapper {
     width: 100%;
     max-width: var(--container-width);
+    margin: 0 auto;
     animation: fadeInUp var(--transition-slow);
 }
 
@@ -285,9 +290,11 @@ ul {
     margin-top: 3px;
 }
 
+/* Break only at the <wbr> hints (before @, after /) — never mid-word. */
 .contact-list a {
-    overflow-wrap: break-word;
-    word-break: break-word;
+    overflow-wrap: anywhere;
+    word-break: normal;
+    min-width: 0;
     font-weight: 500;
 }
 
@@ -823,8 +830,15 @@ ul {
     transition: all var(--transition-fast);
 }
 
-.contact-item:hover .copy-btn {
+.contact-item:hover .copy-btn,
+.copy-btn:focus-visible {
     opacity: 1;
+}
+
+/* Touch screens have no hover: keep copy buttons visible. */
+@media (hover: none) {
+    .copy-btn { opacity: 0.7; }
+    .btn-tooltip { display: none; }
 }
 
 .copy-btn:hover {
@@ -884,15 +898,21 @@ ul {
 }
 
 /* Print button tooltip positioning */
+/* Anchored to the button's right edge (the toolbar is right-aligned),
+   so the tooltip never runs off-screen. */
 .btn-tooltip {
     bottom: -45px;
-    left: 50%;
-    transform: translateX(-50%) translateY(-4px);
+    left: auto;
+    right: 0;
+    transform: translateY(-4px);
 }
 
 .btn-tooltip::after {
     top: auto;
     bottom: 100%;
+    left: auto;
+    right: 20px;
+    transform: none;
     border-color: transparent transparent var(--border-color) transparent;
 }
 
@@ -902,7 +922,7 @@ ul {
 
 .control-btn:hover .btn-tooltip {
     opacity: 1;
-    transform: translateX(-50%) translateY(0);
+    transform: translateY(0);
 }
 
 /* Category hover glows (Web view only) */
@@ -945,20 +965,36 @@ ul {
 /* ==========================================================================
    Responsive Breakpoints
    ========================================================================== */
-@media (max-width: 768px) {
-    body {
-        padding: 20px 10px;
+/* All breakpoints are screen-only so they never leak into print/PDF
+   (a Letter page is ~750px wide and used to trigger the mobile layout). */
+
+/* Small laptops / tablets landscape */
+@media screen and (max-width: 1080px) {
+    .cv-container {
+        grid-template-columns: 280px 1fr;
     }
-    
-    .web-controls {
-        position: static;
-        width: 100%;
-        justify-content: flex-end;
-        margin-bottom: 16px;
+    .cv-sidebar { padding: 32px 24px; }
+    .cv-main { padding: 32px 28px; }
+}
+
+/* Tablets portrait (iPad 768–834px) and phones: single column */
+@media screen and (max-width: 900px) {
+    body {
+        padding: 16px 12px 32px;
+        background-attachment: scroll;
     }
 
     .cv-container {
         grid-template-columns: 1fr;
+    }
+
+    /* Justified text makes big gaps on narrow columns */
+    .profile-text,
+    .job-bullet-points li,
+    .project-description,
+    .project-bullet-points li,
+    .learning-text {
+        text-align: left;
     }
 
     .cv-sidebar {
@@ -994,6 +1030,26 @@ ul {
     .job-company::before {
         display: none;
     }
+}
+
+/* Phones */
+@media screen and (max-width: 480px) {
+    body { padding: 12px 8px 24px; }
+
+    .web-controls { gap: 8px; margin-bottom: 12px; }
+    .control-btn { padding: 8px 12px; font-size: 13px; }
+
+    .cv-sidebar, .cv-main { padding: 22px 18px; }
+
+    .cv-header-row { gap: 14px; align-items: flex-start; }
+    .cv-name { font-size: 22px; }
+    .cv-avatar { width: 44px; height: 44px; font-size: 15px; }
+    .title-badge { font-size: 10px; }
+
+    .project-card { padding: 14px 14px; }
+    .timeline { padding-left: 16px; }
+    .timeline-marker { left: -16px; }
+    .timeline::before { left: 4px; }
 }
 
 /* Accessibility Focus States */
@@ -1122,9 +1178,10 @@ button:focus-visible,
         box-shadow: none !important;
     }
 
+    /* Float layout instead of grid: floats paginate consistently in
+       Chrome, Safari and Firefox (grid fragmentation is inconsistent). */
     .cv-container {
-        display: grid !important;
-        grid-template-columns: 200px 1fr !important; /* Slightly narrower sidebar to maximize workspace */
+        display: flow-root !important;
         box-shadow: none !important;
         border: none !important;
         border-radius: 0 !important;
@@ -1141,14 +1198,30 @@ button:focus-visible,
 
     /* Sidebar Print */
     .cv-sidebar {
-        padding: 10px 10px 10px 0 !important;
-        background-color: #f8fafc !important;
-        border-right: 1px solid #e2e8f0 !important;
-        border-bottom: none !important;
-        gap: 16px !important;
-        height: 100% !important;
-        -webkit-print-color-adjust: exact !important;
-        print-color-adjust: exact !important;
+        float: left !important;
+        width: 190px !important;
+        display: block !important;
+        padding: 6px 12px 0 0 !important;
+        background: none !important; /* white: no dependency on "background graphics" */
+        border: none !important;
+    }
+
+    .cv-sidebar > .sidebar-section + .sidebar-section {
+        margin-top: 13px !important;
+    }
+
+    .skill-group + .skill-group {
+        margin-top: 5px !important;
+    }
+
+    .skill-group h3 {
+        font-size: 8px !important;
+        letter-spacing: 0.3px !important;
+        color: #475569 !important;
+    }
+
+    .skill-badges {
+        gap: 3px !important;
     }
 
     .sidebar-section {
@@ -1238,9 +1311,19 @@ button:focus-visible,
 
     /* Main Content Print */
     .cv-main {
-        padding: 10px 0 10px 16px !important;
-        gap: 12px !important;
+        display: block !important;
+        margin-left: 202px !important;
+        padding: 6px 0 0 14px !important;
+        border-left: 1px solid #e2e8f0 !important;
         background: #ffffff !important;
+    }
+
+    .cv-main > * + * {
+        margin-top: 11px !important;
+    }
+
+    .cv-main .main-section + .main-section {
+        padding-top: 8px !important;
     }
 
     .main-section {
@@ -1390,13 +1473,31 @@ button:focus-visible,
         line-height: 1.35 !important;
     }
 
-    /* Prevent page breaks and force fit */
-    .timeline-item, 
-    .project-card, 
-    .education-item, 
-    .sidebar-section,
-    .main-section {
+    /* Keep each job / project / small block whole, but let whole sections
+       flow across pages (avoiding breaks inside .main-section pushed the
+       entire Experience block to page 2 and left page 1 half empty). */
+    .job-bullet-points li,
+    .project-bullet-points li,
+    .job-trajectory,
+    .project-card,
+    .education-item,
+    .skill-group,
+    .languages-list li,
+    .certs-list li {
         page-break-inside: avoid !important;
         break-inside: avoid !important;
+    }
+
+    .section-title,
+    .sidebar-title,
+    .job-header,
+    .project-header {
+        page-break-after: avoid !important;
+        break-after: avoid !important;
+    }
+
+    .project-card,
+    .timeline-item {
+        transform: none !important;
     }
 }
